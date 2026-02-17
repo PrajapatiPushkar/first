@@ -12,41 +12,84 @@ import java.util.Map;
 @RestController
 @RequestMapping("/user")
 public class UserController {
-    private Map<Integer, User> userDb = new HashMap<>();
+    private UserService userService = new UserService();
+
+
+    public UserController(UserService userService) {
+        this.userService = userService;
+    }
 
     @PostMapping
     public ResponseEntity<User> createUser(@RequestBody User user) {
-        System.out.println(user.getEmail());
-        userDb.putIfAbsent(user.getId(), user);
-//        return ResponseEntity.status(HttpStatus.CREATED)
-//                .body(user);
-        return new ResponseEntity<>(user, HttpStatus.CREATED);
+       User createdUser =  userService.createUser(user);
+        return new ResponseEntity<>(createdUser, HttpStatus.CREATED);
     }
 
     // 1 -> john, jhon@email.com
     // 1 -> Alice, john@email.com
     @PutMapping
     public ResponseEntity<User> updateUser(@RequestBody User user) {
-        if (userDb.containsKey(user.getId()))
-//            return ResponseEntity.notFound().build();
+        User updated = userService.updateUser(user);
+        if (updated == null)
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
-            userDb.put(user.getId(), user);
-//        return ResponseEntity.status(HttpStatus.OK).body(user);
-        return ResponseEntity.ok(user);
+        return ResponseEntity.ok(updated);
 
     }
 
     // /user/1 /user/2 /user/3
     @DeleteMapping("/{id}")
-    public String deleteUser(@PathVariable int id){
-        if (!userDb.containsKey(id))
-            return "User not found";
-        userDb.remove(id);
-        return "User deleted";
+    public ResponseEntity<String> deleteUser(@PathVariable int id){
+        boolean isDeleted = userService.deleteUser(id);
+        if (!isDeleted)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.noContent().build();
     }
+
+//    @GetMapping({"/users", "/user/{id}"})
 
     @GetMapping
     public List<User> getUsers() {
-        return new ArrayList<>(userDb.values());
+        return userService.getAllUsers();
+    }
+
+    // /user, /user/400
+    @GetMapping("/{userId}")
+    public ResponseEntity<User> getUser(
+            @PathVariable (value = "userId", required = false) int id){
+       User user = userService.getUserById(id);
+        if (user == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(user);
+    }
+
+    @GetMapping("/{userId}/orders/{orderId}")
+    public ResponseEntity<User> getUserOrder
+            (@PathVariable ("userId") int id,
+             @PathVariable int orderId
+             )
+    {
+        User user = userService.getUserById(id);
+        if (user == null)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+        return ResponseEntity.ok(user);
+    }
+
+    // /search?name=john
+    @GetMapping("/search")
+    public ResponseEntity<List<User>> searchUsers(
+            @RequestParam (required = false, defaultValue = "alice") String name,
+            @RequestParam (required = false, defaultValue = "email") String email){
+
+        return ResponseEntity.ok(userService.searchUsers(name, email));
+    }
+
+    @GetMapping("/info/{id}")
+    public String getInfo(
+            @PathVariable int id,
+            @RequestParam String name,
+            @RequestHeader ("User-Agent") String userAgent) {
+        return "User Agent: " + userAgent
+                + " : " + id
+                + " : " + name;
     }
 }
